@@ -37,6 +37,11 @@ JELLYFIN_HW_ACCEL = os.environ.get('JELLYFIN_HW_ACCEL', '')
 # The bot's AceStream playlist; mounted at the same path in setup, bot and Jellyfin,
 # so it is also the tuner URL Jellyfin reads.
 ACESTREAM_PLAYLIST = os.environ['ACESTREAM_PLAYLIST']
+# Global speed limits in KiB/s (0 = unlimited) and the share ratio at which seeding stops.
+# Empty values (unset ${VAR} passed through docker-compose) fall back to the defaults.
+QBIT_DOWNLOAD_LIMIT = int(os.environ.get('QBIT_DOWNLOAD_LIMIT') or 0)
+QBIT_UPLOAD_LIMIT = int(os.environ.get('QBIT_UPLOAD_LIMIT') or 0)
+QBIT_MAX_RATIO = float(os.environ.get('QBIT_MAX_RATIO') or 2)
 
 
 def wait_for(url, timeout=120):
@@ -399,22 +404,21 @@ def setup_jellyfin_hw_accel(token):
         print(f'  WARN: Failed to set hardware transcoding ({status}).')
 
 
-def setup_autorun(api_key):
-    """Configure qBittorrent to trigger a Jellyfin library scan on torrent completion.
+def setup_qbittorrent_prefs(api_key):
+    """Apply speed limits, the seeding ratio limit and the Jellyfin refresh autorun.
 
-    Uses qBittorrent's built-in autorun feature (Preferences > Run external program
-    on torrent completion). The autorun command calls the Jellyfin /Library/Refresh
-    endpoint using a dedicated API key created during Jellyfin setup.
+    Speed limits: dl_limit / up_limit in bytes/s (0 = unlimited).
+    Ratio limit: torrents stop seeding once uploaded >= QBIT_MAX_RATIO x downloaded
+    (max_ratio_act 0 = Stop; "Pause" before qBittorrent 5).
+    Autorun (Preferences > Run external program on torrent completion) calls the
+    Jellyfin /Library/Refresh endpoint with the API key created during Jellyfin setup;
+    it is skipped when no key is available.
 
     qBittorrent API docs:
     https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1)#set-application-preferences
     Jellyfin Library/Refresh docs: https://api.jellyfin.org/#tag/Library/operation/RefreshLibrary
     """
-    if not api_key:
-        print('  WARN: No Jellyfin API key available; skipping autorun setup.')
-        return
-
-    print('==> Configuring qBittorrent autorun...')
+    print('==> Configuring qBittorrent preferences...')
 
     cj = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
@@ -425,18 +429,29 @@ def setup_autorun(api_key):
         print(f'  WARN: qBittorrent auth failed: {e}')
         return
 
-    autorun_cmd = (
-        f'curl -s -X POST "{JELLYFIN_URL}/Library/Refresh"'
-        f' -H "Authorization: MediaBrowser Token=\\"{{api_key}}\\""'
-    ).format(api_key=api_key)
-    prefs = urllib.parse.urlencode({
-        'json': json.dumps({'autorun_enabled': True, 'autorun_program': autorun_cmd}),
-    }).encode()
+    prefs = {
+        'dl_limit': QBIT_DOWNLOAD_LIMIT * 1024,
+        'up_limit': QBIT_UPLOAD_LIMIT * 1024,
+        'max_ratio_enabled': True,
+        'max_ratio': QBIT_MAX_RATIO,
+        'max_ratio_act': 0,
+    }
+    if api_key:
+        prefs['autorun_enabled'] = True
+        prefs['autorun_program'] = (
+            f'curl -s -X POST "{JELLYFIN_URL}/Library/Refresh"'
+            f' -H "Authorization: MediaBrowser Token=\\"{api_key}\\""'
+        )
+    else:
+        print('  WARN: No Jellyfin API key available; skipping autorun setup.')
     try:
-        opener.open(f'{QBIT_URL}/api/v2/app/setPreferences', prefs)
-        print('  qBittorrent autorun configured.')
+        opener.open(f'{QBIT_URL}/api/v2/app/setPreferences',
+                    urllib.parse.urlencode({'json': json.dumps(prefs)}).encode())
+        print(f'  Applied: download/upload limit {QBIT_DOWNLOAD_LIMIT}/{QBIT_UPLOAD_LIMIT} KiB/s'
+              f' (0 = unlimited), stop seeding at ratio {QBIT_MAX_RATIO}'
+              f'{", autorun" if api_key else ""}.')
     except Exception as e:
-        print(f'  WARN: Could not configure autorun: {e}')
+        print(f'  WARN: Could not set qBittorrent preferences: {e}')
 
 
 if __name__ == '__main__':
@@ -445,7 +460,7 @@ if __name__ == '__main__':
 
     setup_qbittorrent()
     api_key = setup_jellyfin()
-    setup_autorun(api_key)
+    setup_qbittorrent_prefs(api_key)
 
     # Write the sentinel only after both steps succeed so a partial failure
     # causes a full retry on the next container start.

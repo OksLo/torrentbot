@@ -52,6 +52,8 @@ Optionally set `HISTORY_LIMIT` to control how many conversation turns are kept i
 
 Optionally set `QBIT_KEYWORDS` / `JELLYFIN_KEYWORDS` to comma-separated UTF-8 keyword lists that control which MCP tools are included in the LLM context per message. If only qBittorrent keywords are matched, only qBittorrent tools are sent; same for Jellyfin. If both or neither match, all tools are sent. If the model needs a tool that was left out (e.g. a torrent follow-up worded like a Jellyfin question), the bot automatically retries with all tools.
 
+Optionally set `QBIT_DOWNLOAD_LIMIT` / `QBIT_UPLOAD_LIMIT` to cap qBittorrent's total download/upload speed in KiB/s (default: `0` = unlimited). Torrents stop seeding once they have uploaded `QBIT_MAX_RATIO` times what they downloaded (default: `2`). The `setup` service applies these on every `make up`; settings changed in the Web UI are overwritten on the next start.
+
 **3. Start all services**
 
 ```bash
@@ -60,7 +62,7 @@ make up
 
 **4. Wait for automatic setup to complete**
 
-On first boot, a `setup` container starts automatically once qBittorrent and Jellyfin are healthy. It sets passwords, creates the Jellyfin admin account, adds the Downloads library, and wires up autorun. Watch progress with:
+On first boot, a `setup` container starts automatically once qBittorrent and Jellyfin are healthy. It sets passwords, creates the Jellyfin admin account, adds the Downloads library, and applies qBittorrent speed/ratio limits and autorun. Watch progress with:
 
 ```bash
 make logs
