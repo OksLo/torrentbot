@@ -79,7 +79,7 @@ Examples:
 
 The bot keeps a list of AceStream channels, and Jellyfin shows them under **Live TV → Channels**, where you can watch them. Manage the list with plain messages:
 
-- _"Add channel Match TV acestream://0123456789abcdef0123456789abcdef01234567"_ (a bare 40-character content id works too; adding an existing name replaces it)
+- _"Add channel Match TV acestream://0123456789abcdef0123456789abcdef01234567"_ (a bare 40-character content id works too; adding an existing name replaces it; names can't contain commas, since Jellyfin would cut them)
 - _"Show channels"_
 - _"Remove Match TV"_
 

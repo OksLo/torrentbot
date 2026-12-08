@@ -13,7 +13,7 @@ _content_id = re.compile(r"[0-9a-f]{40}")
 def _read() -> dict[str, str]:
     """Return {channel name: content id}; the playlist alternates '#EXTINF:-1,<name>' and stream URL lines."""
     lines = _playlist.read_text().splitlines()[1:] if _playlist.exists() else []
-    return {info.split(",", 1)[1]: url.rsplit("=", 1)[1] for info, url in zip(lines[::2], lines[1::2])}
+    return {info.rsplit(",", 1)[1]: url.rsplit("=", 1)[1] for info, url in zip(lines[::2], lines[1::2])}
 
 
 async def _write(channels: dict[str, str]) -> None:
@@ -36,9 +36,11 @@ async def add_acestream_channel(name: str, content_id: str) -> str:
     """Add an AceStream channel to Jellyfin Live TV, or replace the one with the same name.
 
     Args:
-        name: Channel name shown in Jellyfin.
+        name: Channel name shown in Jellyfin; must not contain commas.
         content_id: AceStream content id (40 hex characters) or an acestream:// link.
     """
+    if "," in name:  # Jellyfin takes the channel name from after the last comma of the #EXTINF line
+        return "Channel names can't contain commas."
     match = _content_id.search(content_id.lower())
     if not match:
         return "Invalid AceStream content id: expected 40 hex characters."
