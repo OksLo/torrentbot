@@ -34,6 +34,9 @@ QBIT_PASSWORD = os.environ['QBIT_PASSWORD']
 JELLYFIN_USERNAME = os.environ.get('JELLYFIN_USERNAME', 'admin')
 JELLYFIN_PASSWORD = os.environ['JELLYFIN_PASSWORD']
 JELLYFIN_HW_ACCEL = os.environ.get('JELLYFIN_HW_ACCEL', '')
+# The bot's AceStream playlist; mounted at the same path in setup, bot and Jellyfin,
+# so it is also the tuner URL Jellyfin reads.
+ACESTREAM_PLAYLIST = os.environ['ACESTREAM_PLAYLIST']
 
 
 def wait_for(url, timeout=120):
@@ -316,11 +319,6 @@ def setup_jellyfin():
     return api_key
 
 
-# The bot writes AceStream channels here; Jellyfin mounts ./config/acestream at /acestream.
-ACESTREAM_PLAYLIST = '/config/acestream/channels.m3u'
-JELLYFIN_ACESTREAM_PLAYLIST = '/acestream/channels.m3u'
-
-
 def setup_jellyfin_livetv(token):
     """Register the AceStream M3U playlist as a Jellyfin Live TV tuner (idempotent).
 
@@ -330,7 +328,6 @@ def setup_jellyfin_livetv(token):
     print('==> Configuring Jellyfin Live TV (AceStream)...')
     # Jellyfin validates the playlist when the tuner is added, so it must exist first.
     if not os.path.exists(ACESTREAM_PLAYLIST):
-        os.makedirs(os.path.dirname(ACESTREAM_PLAYLIST), exist_ok=True)
         with open(ACESTREAM_PLAYLIST, 'w') as f:
             f.write('#EXTM3U\n')
 
@@ -338,13 +335,13 @@ def setup_jellyfin_livetv(token):
     if status != 200:
         print(f'  WARN: Could not read Live TV config ({status}). Skipping.')
         return
-    if any(h.get('Url') == JELLYFIN_ACESTREAM_PLAYLIST for h in json.loads(body).get('TunerHosts') or []):
+    if any(h.get('Url') == ACESTREAM_PLAYLIST for h in json.loads(body).get('TunerHosts') or []):
         print('  AceStream tuner already registered.')
         return
 
     status, body = _jf('/LiveTv/TunerHosts', {
         'Type': 'm3u',
-        'Url': JELLYFIN_ACESTREAM_PLAYLIST,
+        'Url': ACESTREAM_PLAYLIST,
         'FriendlyName': 'AceStream',
         'AllowHWTranscoding': True,
     }, token=token)

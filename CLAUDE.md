@@ -59,7 +59,7 @@ The `setup` service is published to GitHub Container Registry as `ghcr.io/okslo/
 5. Configures qBittorrent autorun to refresh Jellyfin on torrent completion
 6. Creates a `TorrentBot` Jellyfin API key and writes it to `/config/jellyfin.env`
 7. Configures VA-API hardware transcoding if `JELLYFIN_HW_ACCEL=vaapi` is set
-8. Creates an empty `/config/acestream/channels.m3u` if missing and registers it as a Jellyfin Live TV M3U tuner (`/acestream/channels.m3u` inside Jellyfin)
+8. Creates an empty `ACESTREAM_PLAYLIST` (`/acestream/channels.m3u`) if missing and registers that same path as a Jellyfin Live TV M3U tuner
 
 The script is idempotent — it verifies and reapplies configuration on every container start.
 
@@ -92,10 +92,10 @@ Makefile               # make targets; auto-detects GPU and applies overlay
 - Overload retry: if every model fails with a 5xx (e.g. 503 UNAVAILABLE), the whole model list is retried after 2, 4, 8, 16, 32, 60 s. Before the first wait the user gets a one-time "Gemini is overloaded" notice.
 - History: loaded from SQLite (last `HISTORY_LIMIT` rows) on every message; the new turns (user, tool calls/responses, model) are saved in one transaction only after a successful reply. Parts are (de)serialized with a pydantic `TypeAdapter`.
 - The Dispatcher uses `SimpleEventIsolation` + `FSMStrategy.CHAT`, so messages in one chat are handled one at a time (consistent history) while different chats run concurrently.
-- AceStream channels: `channels.TOOLS` (plain Python functions; google-genai builds declarations from signatures + docstrings and calls them alongside MCP tools) are always passed to Gemini. Names are prefixed `*_acestream_channel*` because a clash with an MCP tool name raises `ValueError` in the SDK. The playlist `/config/acestream/channels.m3u` is the only storage (`#EXTINF:-1,<name>` + `http://acestream:6878/ace/getstream?id=<id>` pairs). After each change the bot starts Jellyfin's `RefreshGuide` scheduled task with `JELLYFIN_API_KEY`, read from `/config/jellyfin.env` (pydantic-settings `env_file`); the bot therefore mounts `./config` and waits for `setup` to complete.
+- AceStream channels: `channels.TOOLS` (plain Python functions; google-genai builds declarations from signatures + docstrings and calls them alongside MCP tools) are always passed to Gemini. Names are prefixed `*_acestream_channel*` because a clash with an MCP tool name raises `ValueError` in the SDK. The playlist is the only storage (`#EXTINF:-1,<name>` + `http://acestream:6878/ace/getstream?id=<id>` pairs). Its path is defined once, as `ACESTREAM_PLAYLIST` in `docker-compose.yml` (YAML anchor on the bot, alias in setup; no default in code). `./config/acestream` is mounted at `/acestream` in the bot, setup and Jellyfin, so the same path also serves as the Jellyfin tuner URL. After each change the bot starts Jellyfin's `RefreshGuide` scheduled task with `JELLYFIN_API_KEY`, read from `/config/jellyfin.env` (pydantic-settings `env_file`); the bot therefore mounts `./config` and waits for `setup` to complete.
 - `.torrent` files bypass Gemini: `main._add_torrent` logs into the qBittorrent Web API and uploads the file with `httpx2`.
 - All Telegram replies go through `_safe_reply` to prevent `TelegramNetworkError` from crashing the handler. Error replies unwrap single-exception `ExceptionGroup`s raised by the MCP transports' anyio task groups.
-- CI smoke test: `pip check` plus `python -c "import main"` (with dummy secrets) inside the built image.
+- CI smoke test: `pip check` plus `python -c "import main"` (with dummy secrets and `ACESTREAM_PLAYLIST`) inside the built image.
 
 ## Environment Variables
 
@@ -132,4 +132,4 @@ Docker creates these at startup — they are gitignored:
 - `./data/` — bot runtime data: `history.db` (per-chat conversation history)
 - `./config/qbittorrent/` — qBittorrent config persistence
 - `./config/jellyfin/` — Jellyfin config persistence; `./config/jellyfin.env` holds the Jellyfin API key
-- `./config/acestream/` — `channels.m3u`, the AceStream channel list (written by the bot, mounted read-only in Jellyfin at `/acestream`)
+- `./config/acestream/` — `channels.m3u`, the AceStream channel list (mounted at `/acestream` in bot, setup and Jellyfin (read-only); written by the bot)

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     jellyfin_url: str = "http://jellyfin:8096"
     jellyfin_api_key: str = ""
     acestream_url: str = "http://acestream:6878"
-    acestream_playlist: str = "/config/acestream/channels.m3u"
+    acestream_playlist: str  # set once in docker-compose.yml, shared with the setup service
 
     @property
     def gemini_models(self) -> list[str]:

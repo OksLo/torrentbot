@@ -39,10 +39,13 @@ services:
       - QBIT_MCP_URL=http://qbittorrent-mcp:3000/sse
       - JELLYFIN_MCP_URL=http://jellyfin-mcp:8080/mcp
       - MCP_HTTP_TOKEN=${MCP_HTTP_TOKEN}
+      # AceStream channel playlist; ./config/acestream is mounted at /acestream in bot, setup and jellyfin
+      - &acestream-playlist ACESTREAM_PLAYLIST=/acestream/channels.m3u
     volumes:
       - ./downloads:/downloads
       - ./data:/data
-      - ./config:/config  # jellyfin.env (API key) + acestream/channels.m3u
+      - ./config:/config  # jellyfin.env (Jellyfin API key)
+      - ./config/acestream:/acestream
     depends_on:
       qbittorrent:
         condition: service_started
@@ -125,7 +128,7 @@ services:
     volumes:
       - ./config/jellyfin:/config
       - ./downloads:/media:ro
-      - ./config/acestream:/acestream:ro  # Live TV M3U tuner playlist, written by the bot
+      - ./config/acestream:/acestream:ro  # Live TV M3U tuner playlist (ACESTREAM_PLAYLIST), written by the bot
     ports:
       - "8096:8096"
     healthcheck:
@@ -141,12 +144,14 @@ services:
     container_name: setup
     volumes:
       - ./config:/config
+      - ./config/acestream:/acestream
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
       - QBIT_USERNAME=${QBIT_USERNAME:-admin}
       - QBIT_PASSWORD=${QBIT_PASSWORD}
       - JELLYFIN_USERNAME=${JELLYFIN_USERNAME:-admin}
       - JELLYFIN_PASSWORD=${JELLYFIN_PASSWORD}
+      - *acestream-playlist
     depends_on:
       qbittorrent:
         condition: service_healthy
