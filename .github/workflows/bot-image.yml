@@ -58,7 +58,7 @@ jobs:
           echo "Testing image: $IMAGE"
           docker run --rm "$IMAGE" python -m pip check
           # importing main loads every bot module and dependency; dummy secrets satisfy config
-          docker run --rm -e BOT_TOKEN=x -e QBIT_PASSWORD=x -e GEMINI_API_KEY=x -e MCP_HTTP_TOKEN=x \
+          docker run --rm -e BOT_TOKEN=x -e QBIT_PASSWORD=x -e GEMINI_API_KEY=x -e MCP_HTTP_TOKEN=x -e ACESTREAM_PLAYLIST=x \
             "$IMAGE" python -c "import main"
 
       - name: Push image
