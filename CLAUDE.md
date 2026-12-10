@@ -56,7 +56,7 @@ The `setup` service is published to GitHub Container Registry as `ghcr.io/okslo/
 2. Sets the qBittorrent Web UI password
 3. Completes the Jellyfin wizard and creates the admin account
 4. Adds a Downloads library pointing to `/media`
-5. Configures qBittorrent autorun to refresh Jellyfin on torrent completion
+5. Configures qBittorrent preferences: global download/upload speed limits (`QBIT_DOWNLOAD_LIMIT` / `QBIT_UPLOAD_LIMIT`), stop seeding at share ratio `QBIT_MAX_RATIO`, and autorun to refresh Jellyfin on torrent completion
 6. Creates a `TorrentBot` Jellyfin API key and writes it to `/config/jellyfin.env`
 7. Configures VA-API hardware transcoding if `JELLYFIN_HW_ACCEL=vaapi` is set
 8. Creates an empty `ACESTREAM_PLAYLIST` (`/acestream/channels.m3u`) if missing and registers that same path as a Jellyfin Live TV M3U tuner
@@ -115,6 +115,9 @@ Makefile               # make targets; auto-detects GPU and applies overlay
 | `QBIT_MCP_URL` | no | qBittorrent MCP SSE URL (default: `http://qbittorrent-mcp:3000/sse`) |
 | `JELLYFIN_MCP_URL` | no | Jellyfin MCP URL (default: `http://jellyfin-mcp:8080/mcp`) |
 | `TZ` | no | Timezone (default: `Europe/London`) |
+| `QBIT_DOWNLOAD_LIMIT` | no | Total qBittorrent download speed limit in KiB/s, applied by `setup` (default: `0` = unlimited) |
+| `QBIT_UPLOAD_LIMIT` | no | Total qBittorrent upload speed limit in KiB/s, applied by `setup` (default: `0` = unlimited) |
+| `QBIT_MAX_RATIO` | no | Share ratio at which torrents stop seeding, applied by `setup` (default: `2`) |
 
 Empty values (e.g. unset `${VAR}` passed through docker-compose) fall back to the defaults (`env_ignore_empty`).
 

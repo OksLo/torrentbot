@@ -152,6 +152,9 @@ services:
       - JELLYFIN_USERNAME=${JELLYFIN_USERNAME:-admin}
       - JELLYFIN_PASSWORD=${JELLYFIN_PASSWORD}
       - *acestream-playlist
+      - QBIT_DOWNLOAD_LIMIT=${QBIT_DOWNLOAD_LIMIT}
+      - QBIT_UPLOAD_LIMIT=${QBIT_UPLOAD_LIMIT}
+      - QBIT_MAX_RATIO=${QBIT_MAX_RATIO}
     depends_on:
       qbittorrent:
         condition: service_healthy
